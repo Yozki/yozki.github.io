@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Follow me on Yuminders! 😋</title>
+<meta property="og:title" content="Follow me on Yuminders! 😋">
+<meta property="og:description" content="See where I eat and what I loved (or didn't) on your map.">
+<meta property="og:type" content="website">
+<style>
+  body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+         background: #FEFAF9; color: #732616; font-family: ui-rounded, -apple-system, system-ui, sans-serif; text-align: center; }
+  main { padding: 32px; max-width: 420px; }
+  h1 { font-size: 30px; font-weight: 900; margin: 12px 0; }
+  p { font-size: 18px; color: #B89A86; font-weight: 600; line-height: 1.4; }
+  a.button { display: block; margin: 24px 0 12px; padding: 18px; border-radius: 999px; color: #fff; font-size: 20px; font-weight: 800;
+             text-decoration: none; background: linear-gradient(45deg, #FFC328, #FF8A2A, #F0503A); box-shadow: 0 6px 16px rgba(240,80,58,.3); }
+  .emoji { font-size: 64px; }
+</style>
+</head>
+<body>
+<main>
+  <div class="emoji">😋</div>
+  <h1 id="title">Follow me on Yuminders!</h1>
+  <p id="text">See where I eat, and what was Yum! or Yuck!, right on your map.</p>
+  <a class="button" id="open" href="#">Open in Yuminders</a>
+  <p id="get">Don't have Yuminders yet? It's coming to the App Store soon. Ask whoever sent you this for an invite!</p>
+</main>
+<script>
+  var t = (new URLSearchParams(location.search).get("t") || "").replace(/[^0-9a-zA-Z]/g, "");
+  var open = document.getElementById("open");
+  if (t) {
+    var app = "yuminders://follow/" + t;
+    open.href = app;
+    // If the app is installed, this asks to open it. Otherwise nothing happens.
+    setTimeout(function () { location.href = app; }, 300);
+  } else {
+    open.style.display = "none";
+  }
+  if ((navigator.language || "").toLowerCase().indexOf("es") === 0) {
+    document.documentElement.lang = "es";
+    document.title = "¡Sígueme en Yuminders! 😋";
+    document.getElementById("title").textContent = "¡Sígueme en Yuminders!";
+    document.getElementById("text").textContent = "Mira dónde como y qué fue ¡Yomi! o ¡Ugh!, directo en tu mapa.";
+    open.textContent = "Abrir en Yuminders";
+    document.getElementById("get").textContent = "¿Aún no tienes Yuminders? Pronto en el App Store. ¡Pídele una invitación a quien te mandó esto!";
+  }
+</script>
+</body>
+</html>

@@ -1,0 +1,13 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": ["92PKH8L67Y.com.yozki.yuminders"],
+        "components": [
+          { "/": "/f/*", "comment": "Follow links: /f/?t=<token>" },
+          { "/": "/f", "comment": "Follow links without the trailing slash" }
+        ]
+      }
+    ]
+  }
+}
