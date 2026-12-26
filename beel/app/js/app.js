@@ -167,7 +167,7 @@ async function start() {
   let identity;
   try {
     const CloudKit = await loadCloudKit();
-    CloudKit.configure({ containers: [{
+    CloudKit.configure({ locale: isSpanish() ? "es-mx" : "en-us", containers: [{
       containerIdentifier: config.containerIdentifier, environment: config.environment,
       apiTokenAuth: { apiToken: config.apiToken, persist: true, signInButton: { id: "apple-sign-in", theme: "white" }, signOutButton: { id: "apple-sign-out", theme: "white-with-outline" } },
     }] });
