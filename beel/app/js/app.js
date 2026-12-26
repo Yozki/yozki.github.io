@@ -174,8 +174,7 @@ async function start() {
     container = CloudKit.getDefaultContainer();
     // Apple draws its own buttons, so their places have to exist first.
     showStart(mark, h("div", { id: "apple-sign-in" }),
-      invited && /iPhone/.test(navigator.userAgent) && h("a.plain", { href: `https://www.icloud.com/share/${encodeURIComponent(invited)}` }, t("Open in the app")),
-      h("a.plain", { href: "?demo" }, t("Try with sample data")));
+      invited && /iPhone/.test(navigator.userAgent) && h("a.plain", { href: `https://www.icloud.com/share/${encodeURIComponent(invited)}` }, t("Open in the app")));
     identity = (await container.setUpAuth()) ?? (await container.whenUserSignsIn());
   } catch (error) {
     console.error("Sign-in failed:", error);

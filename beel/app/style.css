@@ -146,8 +146,17 @@ select.title { display: block; max-width: 220px; font-weight: 600; text-align: c
 #menu > a, #menu > button { display: block; width: 100%; padding: 12px 14px; border: 0; border-radius: 10px; background: none; text-align: start; } #menu > :hover:not(div) { background: var(--line); }
 
 /* Start and small celebrations */
-#start { display: grid; place-content: center; justify-items: center; gap: 24px; height: 100%; padding: 28px; background: var(--below); text-align: center; }
+/* Always indigo, day and night, with the bowl of the logo's b in the corner */
+#start { --text: var(--cream); --quiet: #FDF5EAA6; --line: #FDF5EA33; --tint: var(--lilac); --on-tint: var(--brand); position: relative; display: grid; place-content: center; justify-items: center; gap: 40px; height: 100%; padding: 28px; overflow: hidden; background: var(--brand); color: var(--text); text-align: center; }
+#start::before { content: ""; position: absolute; right: -120px; bottom: -110px; box-sizing: border-box; width: 460px; height: 460px; border: 110px solid #B285FC14; border-radius: 50%; }
+#start > * { position: relative; }
 #start form { display: grid; justify-items: center; gap: 24px; } #start input { width: 100%; text-align: center; font-size: 28px; font-weight: 600; } #start .main { min-width: 260px; }
+#start .tile { width: 150px; height: 150px; background: none; box-shadow: none; } #start .tile img { width: 100%; }
+/* Apple draws its own white button; only its letters are kept. */
+#apple-sign-in:not(:empty) { padding: 7px 26px; border: 1.5px solid var(--lilac); border-radius: 99px; transition: background .2s; }
+#apple-sign-in:hover { background: #B285FC29; }
+#apple-sign-in .apple-auth-button { border: 0 !important; background: none !important; }
+#apple-sign-in svg { fill: #fff !important; }
 /* Apple centers its button's text by itself, counting from the left. */
 #apple-sign-in, #apple-sign-out { text-align: left; }
 #apple-sign-out:not(:empty) { padding: 10px 14px; }
