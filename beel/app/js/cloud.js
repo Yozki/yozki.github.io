@@ -1,0 +1,258 @@
+// Talks to the same iCloud database as the iPhone app, through Apple's CloudKit JS. The web version of Beel/Data/Sync.swift.
+//
+// A group is one record zone. Groups I created are in my private database, groups I joined in my shared one.
+
+const SHARE = "cloudkit.zoneshare";
+const text = (value) => ({ value: value ?? "", type: "STRING" });
+const time = (value) => ({ value, type: "TIMESTAMP" });
+
+const write = {
+  Group: (g) => ({ name: text(g.name), emoji: text(g.emoji), currency: text(g.currency), madeAt: time(g.madeAt), editedAt: time(g.editedAt) }),
+  Member: (m) => ({ name: text(m.name), ...(m.userID ? { userID: text(m.userID) } : {}), editedAt: time(m.editedAt) }),
+  Expense: (e) => ({
+    kind: text(e.kind), title: text(e.title), amount: { value: e.amount, type: "INT64" }, date: time(e.date), payerID: text(e.payerID),
+    mode: text(e.mode), typed: text(JSON.stringify(e.typed)), shares: text(JSON.stringify(e.shares)), authorID: text(e.authorID),
+    madeAt: time(e.madeAt), editedAt: time(e.editedAt),
+  }),
+};
+
+function amounts(json) {
+  try {
+    const entries = Object.entries(JSON.parse(json ?? "{}"));
+    return entries.every(([, value]) => Number.isInteger(value)) ? Object.fromEntries(entries) : {};
+  } catch { return {}; }
+}
+
+const read = {
+  Group: (f, base, zone) => ({ id: base.id, isMine: zone.isMine, zoneID: zone.zoneID, name: f.name ?? "", emoji: f.emoji ?? "", currency: f.currency || "$", madeAt: f.madeAt ?? Date.now(), editedAt: f.editedAt ?? 0 }),
+  Member: (f, base) => ({ ...base, name: f.name ?? "", userID: f.userID || null, editedAt: f.editedAt ?? 0 }),
+  Expense: (f, base) => ({
+    ...base, kind: f.kind === "payment" ? "payment" : "expense", title: f.title ?? "", amount: f.amount ?? 0, date: f.date ?? Date.now(),
+    payerID: f.payerID ?? "", mode: ["even", "percent"].includes(f.mode) ? f.mode : "amount", typed: amounts(f.typed), shares: amounts(f.shares),
+    authorID: f.authorID ?? "", madeAt: f.madeAt ?? Date.now(), editedAt: f.editedAt ?? 0,
+  }),
+  Photo: (f, base) => ({ ...base, expenseID: f.expenseID ?? "", madeAt: f.madeAt ?? 0, url: f.image?.downloadURL?.replace("${f}", "receipt.jpg") ?? null }),
+};
+
+/** The part of an invite link that names the share, from an iCloud link, a Beel link or the code by itself. */
+export function shareCode(link) {
+  return link.trim().match(/^(?:https:\/\/(?:www\.)?icloud\.com\/share\/|https:\/\/\S+#\/join\/)?([\w-]{16,})(?:[#?].*)?$/)?.[1] ?? null;
+}
+
+/** CloudKit JS reports some failures by rejecting and others inside a successful answer. */
+async function ask(promise) {
+  const answer = await promise;
+  if (answer.hasErrors) throw answer.errors[0];
+  return answer;
+}
+
+export class Cloud {
+  /** null, "offline", "storageFull", "signedOut" or "refused" */
+  problem = null;
+  #store;
+  #container;
+  #tags = new Map(); // record name → iCloud's version tag, needed on every update
+  #tokens = new Map(); // zone → how far its changes have been read
+  #pending = new Map(); // record name → "save", or { delete: groupID }
+  #newZones = new Set();
+  #line = Promise.resolve();
+
+  constructor(store, container) {
+    this.#store = store;
+    this.#container = container;
+    store.outbox = this;
+  }
+
+  get hasUnsent() { return this.#pending.size > 0; }
+
+  #database(isMine) { return isMine ? this.#container.privateCloudDatabase : this.#container.sharedCloudDatabase; }
+
+  /** One thing at a time, so an answer never overwrites something newer. */
+  #inTurn(work) {
+    const result = this.#line.then(work);
+    this.#line = result.catch(() => {});
+    return result;
+  }
+
+  #note(error) {
+    const code = error?.ckErrorCode ?? error?.serverErrorCode;
+    this.problem = ["AUTHENTICATION_REQUIRED", "AUTHENTICATION_FAILED"].includes(code) ? "signedOut"
+      : code === "QUOTA_EXCEEDED" ? "storageFull"
+      : !code || ["NETWORK_ERROR", "THROTTLED", "TRY_AGAIN_LATER", "SERVICE_UNAVAILABLE"].includes(code) ? "offline" : "refused";
+    console.error("iCloud:", code, error?.reason ?? error);
+  }
+
+  // MARK: Fetching
+
+  /** Sends what's waiting, then reads what's new. Resolves to whether it worked. */
+  refresh() {
+    return this.#inTurn(async () => {
+      this.problem = null;
+      try {
+        await this.#send();
+        await this.#fetch(true);
+        await this.#fetch(false);
+      } catch (error) { this.#note(error); }
+      this.#store.changed();
+      return this.problem === null;
+    });
+  }
+
+  async #fetch(isMine) {
+    const database = this.#database(isMine);
+    const { zones } = await ask(database.fetchAllRecordZones());
+    const found = zones.map((zone) => zone.zoneID).filter((id) => id.zoneName !== "_defaultZone");
+    const names = new Set(found.map((id) => id.zoneName));
+    for (const group of [...this.#store.groups.values()]) {
+      if (group.isMine === isMine && !names.has(group.id) && !this.#newZones.has(group.id)) this.#forgetGroup(group.id);
+    }
+    for (const zoneID of found) {
+      for (let more = true; more;) {
+        const syncToken = this.#tokens.get(zoneID.zoneName);
+        const [changes] = (await ask(database.fetchRecordZoneChanges([{ zoneID, ...(syncToken ? { syncToken } : {}) }]))).zones;
+        for (const record of changes.records) this.#receive(record, { zoneID, isMine });
+        this.#tokens.set(zoneID.zoneName, changes.syncToken);
+        more = changes.moreComing;
+      }
+      this.#store.loaded.add(zoneID.zoneName);
+    }
+  }
+
+  #receive(record, zone) {
+    const id = record.recordName;
+    if (record.deleted) {
+      this.#store.forget(id);
+      this.#tags.delete(id);
+      this.#pending.delete(id);
+      return;
+    }
+    if (!read[record.recordType]) return;
+    this.#tags.set(id, record.recordChangeTag);
+    const waiting = this.#pending.get(id);
+    const fields = Object.fromEntries(Object.entries(record.fields).map(([key, field]) => [key, field.value]));
+    // Changed here and not sent yet: deleting beats editing, and the newest edit wins.
+    if (waiting?.delete || (waiting && this.#store.find(id)?.item.editedAt > (fields.editedAt ?? 0))) return;
+    this.#pending.delete(id);
+    this.#store.table(record.recordType).set(id, read[record.recordType](fields, { id, groupID: zone.zoneID.zoneName }, zone));
+  }
+
+  #forgetGroup(id) {
+    for (const [name, change] of [...this.#pending]) {
+      if (change.delete === id || this.#store.find(name)?.groupID === id) this.#pending.delete(name);
+    }
+    this.#store.forgetGroup(id);
+    this.#tokens.delete(id);
+    this.#newZones.delete(id);
+  }
+
+  // MARK: Outbox
+
+  createZone(id) { this.#newZones.add(id); }
+  save(id) { this.#pending.set(id, "save"); this.#soon(); }
+  delete(ids, groupID) { for (const id of ids) this.#pending.set(id, { delete: groupID }); this.#soon(); }
+
+  #soon() {
+    this.#inTurn(async () => {
+      if (!this.#pending.size) return;
+      const before = this.problem;
+      try {
+        await this.#send();
+        this.problem = null;
+      } catch (error) { this.#note(error); }
+      if (before !== this.problem) this.#store.changed();
+    });
+  }
+
+  async #send() {
+    for (const id of this.#newZones) {
+      await ask(this.#database(true).saveRecordZones([id]));
+      this.#newZones.delete(id);
+    }
+    for (const [id, change] of [...this.#pending]) {
+      if (this.#pending.get(id) !== change) continue;
+      const group = this.#store.groups.get(change.delete ?? this.#store.find(id)?.groupID);
+      if (!group) this.#pending.delete(id);
+      else if (change.delete) await this.#sendDelete(id, group);
+      else await this.#sendSave(id, group);
+    }
+  }
+
+  async #sendDelete(id, group) {
+    try {
+      if (this.#tags.has(id)) {
+        await ask(this.#database(group.isMine).newRecordsBatch({ zoneID: group.zoneID }).forceDelete([{ recordName: id }]).commit());
+      }
+    } catch (error) {
+      if (error.ckErrorCode !== "NOT_FOUND") throw error;
+    }
+    this.#pending.delete(id);
+    this.#tags.delete(id);
+  }
+
+  async #sendSave(id, group, tries = 3) {
+    const { type, item } = this.#store.find(id);
+    const database = this.#database(group.isMine);
+    const recordChangeTag = this.#tags.get(id);
+    try {
+      const { records } = await ask(database.saveRecords(
+        [{ recordName: id, recordType: type, fields: write[type](item), ...(recordChangeTag ? { recordChangeTag } : {}) }], { zoneID: group.zoneID }));
+      this.#tags.set(id, records[0].recordChangeTag);
+      // Edited again while this was on its way: leave it waiting.
+      if (this.#store.find(id)?.item === item) this.#pending.delete(id);
+    } catch (error) {
+      const code = error.ckErrorCode;
+      if (code === "ZONE_NOT_FOUND") this.#forgetGroup(group.id);
+      else if (code === "NOT_FOUND") {
+        // Deleted by someone else while it was being edited here.
+        this.#store.forget(id);
+        this.#pending.delete(id);
+        this.#store.changed();
+      } else if (["CONFLICT", "EXISTS"].includes(code) && tries > 0) {
+        const { records } = await ask(database.fetchRecords([id], { zoneID: group.zoneID }));
+        this.#receive(records[0], group);
+        this.#store.changed();
+        if (this.#pending.has(id)) await this.#sendSave(id, group, tries - 1);
+      } else throw error;
+    }
+  }
+
+  // MARK: Sharing
+
+  /** Joins the group behind an invite link, and reads it. */
+  async accept(code) {
+    await ask(this.#container.acceptShares([code]));
+    if (!(await this.refresh())) throw new Error("Joined, but couldn't read the group");
+  }
+
+  /** The code for a group's invite link, making the link if there isn't one yet. */
+  invite(groupID) {
+    return this.#inTurn(async () => {
+      const group = this.#store.groups.get(groupID);
+      const database = this.#database(group.isMine);
+      await this.#send();
+      try {
+        const { records: [share] } = await ask(database.fetchRecords([SHARE], { zoneID: group.zoneID }));
+        if (share?.shortGUID) return share.shortGUID;
+      } catch (error) {
+        if (error.ckErrorCode !== "NOT_FOUND") throw error;
+      }
+      if (!group.isMine) throw new Error("Only the group's creator can make a link");
+      const { records: [share] } = await ask(database.saveRecords(
+        [{ recordName: SHARE, recordType: "cloudkit.share", publicPermission: "READ_WRITE", fields: { "cloudkit.title": text(`${group.emoji} ${group.name}`) } }],
+        { zoneID: group.zoneID }));
+      if (!share?.shortGUID) throw new Error("iCloud gave no link");
+      return share.shortGUID;
+    });
+  }
+
+  /** Deletes a group I created for everyone, or leaves one I joined. */
+  leave(groupID) {
+    return this.#inTurn(async () => {
+      const group = this.#store.groups.get(groupID);
+      if (group.isMine) await ask(this.#database(true).deleteRecordZones([group.id]));
+      else await ask(this.#database(false).newRecordsBatch({ zoneID: group.zoneID }).forceDelete([{ recordName: SHARE }]).commit());
+      this.#forgetGroup(groupID);
+      this.#store.changed();
+    });
+  }
+}
