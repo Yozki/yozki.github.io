@@ -6,8 +6,10 @@ import { h } from "./dom.js";
 import { expenseSheet, joinSheet, linkSheet, newGroupSheet, paymentSheet, peopleSheet, settleSheet, toast } from "./sheets.js";
 import { Store } from "./store.js";
 import { isSpanish, t } from "./text.js";
-import { addButton, groupView, homeView, personView } from "./views.js";
+import "./theme.js";
+import { addButton, groupView, homeView, personView, wave } from "./views.js";
 
+const { beelTheme } = globalThis;
 const isDemo = !config.apiToken || new URLSearchParams(location.search).has("demo");
 const $ = (id) => document.getElementById(id);
 const wide = matchMedia("(min-width: 900px)");
@@ -85,13 +87,15 @@ function render() {
   const homeScroll = $("home").scrollTop;
   $("home").replaceChildren(...homeView({ store, tab, problem: cloud?.problem, selected, act }).flat(Infinity).filter(Boolean));
   $("home").scrollTop = homeScroll;
-  const detail = kind === "person" ? personView({ store, id, act }) : selected ? groupView({ store, id: selected, act }) : [];
+  const detail = kind === "person" ? personView({ store, id, act }) : selected ? groupView({ store, id: selected, act }) : [wave("beel")];
   const isSame = $("detail").dataset.id === String(selected);
-  const detailScroll = isSame ? $("detail").scrollTop : 0;
-  $("detail").className = kind === "person" ? "person" : "group";
+  // On a phone the whole page scrolls; next to the list, only the lines do.
+  const scrollers = () => [$("detail"), $("detail").querySelector(".lines, .receipt")];
+  const detailScroll = scrollers().map((element) => (isSame && element?.scrollTop) || 0);
+  $("detail").className = kind === "person" ? "person" : selected ? "group" : "";
   $("detail").dataset.id = String(selected);
   $("detail").replaceChildren(...detail);
-  $("detail").scrollTop = detailScroll;
+  scrollers().forEach((element, n) => { if (element) element.scrollTop = detailScroll[n]; });
   if (focused) document.querySelector(`a[href="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
 
   const current = (kind !== "person" && groups.find((g) => g.id === selected)) || groups.find((g) => g.id === store.lastGroupID) || groups[0];
@@ -133,7 +137,11 @@ function welcome() {
 function buildMenu() {
   const link = (label, href) => h("a", { href, target: "_blank", rel: "noopener" }, label);
   const language = isSpanish() ? "#es" : "#en";
+  const themeName = () => t(beelTheme.isDark() ? "Light mode" : "Dark mode");
+  const theme = h("button", { type: "button", onclick: () => { beelTheme.toggle(); theme.textContent = themeName(); $("menu").hidePopover(); } }, themeName());
+  beelTheme.onSystemChange(() => { theme.textContent = themeName(); });
   $("menu").prepend(...[
+    theme,
     cloud && h("button", { type: "button", onclick: () => { $("menu").hidePopover(); act.joinLink(); } }, t("Join with a link")),
     link(t("Help"), `https://yozki.github.io/beel/support/${language}`), link(t("Privacy"), `https://yozki.github.io/beel/privacy/${language}`),
   ].filter(Boolean));

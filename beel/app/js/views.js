@@ -73,7 +73,7 @@ function edgePath(knots) {
   return `${path}V-1Z`;
 }
 
-function wave(seed) {
+export function wave(seed) {
   const edge = cutEdge(seed);
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   for (const [key, value] of Object.entries({ viewBox: "0 0 1000 36", preserveAspectRatio: "none", "aria-hidden": "true", class: "wave" })) svg.setAttribute(key, value);
@@ -91,7 +91,7 @@ const backLink = () => h("a.round.back", { href: "#/", "aria-label": t("Back"), 
 export function groupView({ store, id, act }) {
   const group = store.groups.get(id);
   const me = store.me(id);
-  if (!group || !me) return [h("header.bar.brand", {}, backLink(), h("span.grow")), h("div.empty", {}, h("p", {}, t("This group is gone")))];
+  if (!group || !me) return [h("div.head", {}, h("header.bar", {}, backLink(), h("span.grow"))), wave(id), h("div.empty", {}, h("p", {}, t("This group is gone")))];
   const owed = store.balances(id);
   const currency = group.currency;
   const nameOf = (memberID) => (memberID === me.id ? t("You") : store.members.get(memberID)?.name ?? "?");
@@ -125,6 +125,7 @@ export function personView({ store, id, act }) {
   const name = person?.name ?? [...store.members.values()].find((m) => (m.userID ?? m.id) === id)?.name ?? "";
   return [
     h("header.bar", {}, backLink(), h("h1", {}, name), h("span.spacer")),
+    wave(id),
     receipt(totals(person ? [person] : []), person?.parts.map((part) => row(badge(part.group.emoji), part.group.name, [part],
       { onclick: () => act.settle(store.me(part.group.id), part.member, part.minor) }))),
   ];
