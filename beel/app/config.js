@@ -3,5 +3,5 @@
 export default {
   containerIdentifier: "iCloud.com.yozki.beel",
   environment: "production",
-  apiToken: "",
+  apiToken: "7568be227e6d1328e6b8a9b7c3901f3120d0606834ecbef5c37279d76f37d350",
 };
