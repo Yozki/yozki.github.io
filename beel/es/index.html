@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Beel: divide gastos con tus amigos</title>
+<meta name="description" content="Beel lleva la cuenta de viajes, cenas y renta, y te dice quién le debe a quién. Gratis en iPhone y en la web.">
+<meta name="theme-color" content="#17014A">
+<link rel="canonical" href="https://beelsplit.com/es/">
+<link rel="alternate" hreflang="en" href="https://beelsplit.com/">
+<link rel="alternate" hreflang="es" href="https://beelsplit.com/es/">
+<meta property="og:title" content="Beel: divide gastos con tus amigos">
+<meta property="og:description" content="Beel lleva la cuenta de viajes, cenas y renta, y te dice quién le debe a quién. Gratis en iPhone y en la web.">
+<meta property="og:image" content="https://beelsplit.com/landing/share-es.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../landing/icon.png">
+<link rel="apple-touch-icon" href="../landing/icon.png">
+<link rel="preload" href="../landing/gabarito.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../landing/style.css">
+</head>
+<body>
+<header class="hero">
+  <nav class="top wide">
+    <a class="name" href="#"><svg data-logo aria-hidden="true"></svg>Beel</a>
+    <a class="web-link" href="../app/">Web</a>
+    <a href="../support/#es">Ayuda</a>
+    <a href="../" lang="en" data-lang="en">English</a>
+  </nav>
+  <div class="stage wide">
+    <div class="pitch">
+      <h1>Cuentas claras, amistades largas.</h1>
+      <p>Beel lleva la cuenta de viajes, cenas y renta, y te dice quién le debe a quién. Gratis en iPhone y en la web.</p>
+      <div class="go">
+        <!-- When Beel is out, make this <a class="main" href="(App Store link)">. -->
+        <span class="main">Muy pronto en la App Store</span>
+        <a class="other" href="../app/">Úsalo en la web</a>
+      </div>
+    </div>
+    <img class="phone" src="../landing/group-es.webp" width="760" height="1616" alt="Un grupo llamado Mazatlán en Beel: tu saldo con Ana, Luis y Sofía, y la lista de gastos compartidos.">
+  </div>
+  <svg class="wave" viewBox="0 0 1200 100" preserveAspectRatio="none" aria-hidden="true"><path class="line" d="M0 42C230 2 430 14 640 52S1010 84 1200 34V100H0Z"/><path class="fill" d="M0 48C230 14 430 30 640 66S1010 90 1200 38V101H0Z"/></svg>
+</header>
+<main>
+  <section class="page">
+    <form id="try" class="split wide" data-done="Cena">
+      <div>
+        <h2>¿Quiénes cenaron?</h2>
+        <p class="soft">Toca para agregar o quitar gente. Cada centavo encuentra a su dueño.</p>
+        <fieldset id="people" aria-label="Quiénes cenaron"><label><input type="checkbox" id="p0" value="Tú" data-me checked>Tú</label><label><input type="checkbox" id="p1" value="Ana" checked>Ana</label><label><input type="checkbox" id="p2" value="Luis" checked>Luis</label><label><input type="checkbox" id="p3" value="Sofía" checked>Sofía</label><label><input type="checkbox" id="p4" value="Diego">Diego</label></fieldset>
+      </div>
+      <div class="receipt"><div class="paper">
+        <div class="bill"><label for="amount">Cena</label><span>$<input id="amount" inputmode="decimal" autocomplete="off" maxlength="9" value="1280" aria-label="Total de la cena"></span></div>
+        <ul id="shares"></ul>
+        <div class="sum"><span>Te deben</span><b id="owed" aria-live="polite"></b></div>
+        <button id="add">Agregar gasto</button>
+        <div id="added" role="status"><div><svg aria-hidden="true"></svg></div><b></b><span></span></div>
+      </div></div>
+    </form>
+  </section>
+  <section class="pair">
+    <div class="wide">
+      <article><h2>Divide a tu manera</h2><p>En partes iguales, por porcentaje o por monto.</p><img class="phone" loading="lazy" src="../landing/split-es.webp" width="760" height="1616" alt="Agregando una cena de $1,280 en Beel, dividida en partes iguales entre cuatro personas."></article>
+      <article><h2>Salda y a otra cosa</h2><p>Páguense como quieran y márcalo como pagado.</p><img class="phone" loading="lazy" src="../landing/settle-es.webp" width="760" height="1616" alt="Beel confirma que Ana te pagó $2,081.70."></article>
+    </div>
+  </section>
+  <section class="page web">
+    <div class="wide">
+      <h2>Tus grupos, en pantalla grande</h2>
+      <p class="soft">Abre Beel en el navegador, inicia sesión con tu cuenta de Apple y sigue donde te quedaste en el teléfono.</p>
+      <div class="window"><img class="day" loading="lazy" src="../landing/web-es-light.webp" width="1920" height="1200" alt="Beel en el navegador, con los grupos a la izquierda y Mazatlán abierto a la derecha."><img class="night" loading="lazy" src="../landing/web-es-dark.webp" width="1920" height="1200" alt="Beel en el navegador, con los grupos a la izquierda y Mazatlán abierto a la derecha."></div>
+    </div>
+  </section>
+  <section class="price">
+    <div class="split wide">
+      <div>
+        <h2>Gratis, menos una cosita</h2>
+        <p class="soft">Sin suscripción y sin anuncios.</p>
+        <h2>Tus cuentas son tuyas</h2>
+        <p class="soft">Los grupos viven en iCloud, no en nuestros servidores. Ni siquiera tenemos. No podemos ver tus gastos y nadie te rastrea.</p>
+      </div>
+      <div class="receipt"><ul class="paper">
+        <li><span>Grupos y personas</span><b>$0</b></li>
+        <li><span>Gastos y fotos</span><b>$0</b></li>
+        <li><span>Sincronización y avisos</span><b>$0</b></li>
+        <li><span>Escaneo de tickets<small>Opcional. Se paga una sola vez.</small></span><b>$20</b></li>
+        <li><small>Precio en México. Cambia según el país.</small></li>
+      </ul></div>
+    </div>
+  </section>
+  <section class="page">
+    <div class="ask wide">
+      <h2>Buenas preguntas</h2>
+      <div><details><summary>¿Necesito una cuenta?</summary><p class="soft">Ninguna nueva. Beel usa la cuenta de iCloud que ya tienes en tu iPhone.</p></details>
+      <details><summary>¿Mis amigos necesitan Beel?</summary><p class="soft">Solo si quieren ver el grupo y agregar gastos. Si no, agrégalos por nombre y lleva tú la cuenta de todos.</p></details>
+      <details><summary>¿Y si alguien no tiene iPhone?</summary><p class="soft">Puede usar Beel en la web. Solo necesita una cuenta de Apple, que es gratis.</p></details>
+      <details><summary>¿Beel mueve el dinero?</summary><p class="soft">No. Paguen en efectivo, por transferencia o con tacos. Beel solo lleva la cuenta.</p></details>
+      <details><summary>¿Qué hace el escaneo de tickets?</summary><p class="soft">Tómale una foto al ticket y Beel llena el total, el lugar y la fecha. Todo pasa en tu iPhone.</p></details>
+      <details><summary>¿Cuándo sale?</summary><p class="soft">Muy pronto. Necesitas un iPhone con iOS 18 o posterior. Al principio no estará en la Unión Europea ni en China continental.</p></details>
+      </div>
+    </div>
+  </section>
+</main>
+<div class="end">
+  <div class="wide">
+    <button id="closing-logo" aria-label="Repetir la animación del logo"><svg aria-hidden="true"></svg></button>
+    <h2>Alguien tiene que llevar la cuenta.</h2>
+    <div class="go">
+        <!-- When Beel is out, make this <a class="main" href="(App Store link)">. -->
+        <span class="main">Muy pronto en la App Store</span>
+        <a class="other" href="../app/">Úsalo en la web</a>
+      </div>
+    <footer><a href="../support/#es">Ayuda</a><a href="../privacy/#es">Privacidad</a><a href="mailto:support@yozki.net">support@yozki.net</a></footer>
+  </div>
+</div>
+<script src="../landing/main.js"></script>
+<script>
+document.querySelector("[data-lang]").addEventListener("click", (event) => {
+  try { localStorage.setItem("beel.site", event.currentTarget.dataset.lang); } catch { /* Then it's asked again next time. */ }
+});
+</script>
+</body>
+</html>
