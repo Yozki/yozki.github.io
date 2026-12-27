@@ -1,4 +1,4 @@
-import { SplitDraft } from "./core.js";
+import { SplitDraft, dayAfter, dayOf } from "./core.js";
 import { Store, newID } from "./store.js";
 import { isSpanish } from "./text.js";
 
@@ -41,6 +41,9 @@ export function demoStore() {
   const h = group("demo-home", say("Home", "Casa"), "🏠", [["Leo", "me"], ["Ana", "ana"]]);
   add(say("Groceries", "Súper"), 213_455, h[1], h, 2);
   add("Internet", 69_900, h[1], h, 9);
+  const internet = [...store.expenses.values()].at(-1);
+  const start = dayOf(internet.date);
+  store.repeats.set(`${internet.id}.repeat`, { id: `${internet.id}.repeat`, groupID: "demo-home", every: "P1M", start, next: dayAfter(start, "P1M", dayOf(Date.now())), editedAt: 0 });
   const a = group("demo-austin", "Austin", "🎸", [["Leo", "me"], ["Diego", "diego"]]);
   add(say("Concert", "Concierto"), 18_000, a[1], a, 12);
   return store;

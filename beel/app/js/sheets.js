@@ -1,4 +1,4 @@
-import { SplitDraft, digitsOf, editable, money, parse, rescale, symbolOf } from "./core.js";
+import { SplitDraft, dayOf, digitsOf, editable, money, parse, rescale, symbolOf } from "./core.js";
 import { h, icon } from "./dom.js";
 import { newID } from "./store.js";
 import { t } from "./text.js";
@@ -63,7 +63,7 @@ function celebrate({ dialog, close }, art, amount, detail) {
 
 // MARK: Expenses
 
-const localDay = (ms) => { const d = new Date(ms); return new Date(ms - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 10); };
+const schedules = { "": "Never", P1W: "Every week", P2W: "Every 2 weeks", P1M: "Every month", P1Y: "Every year" };
 
 export function expenseSheet(store, group, original) {
   const id = original?.id ?? newID();
@@ -78,7 +78,11 @@ export function expenseSheet(store, group, original) {
   const symbol = h("span.quiet");
   const amount = numberField({ label: t("Amount"), digits: () => digitsOf(group.currency), className: ".money.big", type: (value) => { draft.total = value ?? 0; amount.current = draft.total; update(); } });
   const title = h("input", { placeholder: t("What was it?"), "aria-label": t("What was it?"), maxlength: 200, value: original?.title ?? "" });
-  const date = h("input", { type: "date", "aria-label": t("Date"), required: true, value: localDay(original?.date ?? Date.now()) });
+  const date = h("input", { type: "date", "aria-label": t("Date"), required: true, value: dayOf(original?.date ?? Date.now()) });
+  const every = original && store.ruleOf(id)?.every;
+  // A schedule from a newer version is shown as "…" and stays as it is.
+  const repeat = h("select", { "aria-label": t("Repeat") }, Object.entries({ ...schedules, ...(every && !schedules[every] ? { [every]: "…" } : {}) }).map(([value, label]) => h("option", { value }, t(label))));
+  repeat.value = every ?? "";
   const payer = h("select", { "aria-label": t("Paid by"), onchange: () => { payerID = payer.value; } });
   const modes = h("div.tabs.light", { role: "radiogroup", "aria-label": t("Split") });
   const list = h("div");
@@ -150,16 +154,17 @@ export function expenseSheet(store, group, original) {
       const [y, m, d] = date.value.split("-").map(Number);
       // Keeps the time of day unless the day itself was changed.
       const old = original?.date ?? Date.now();
-      const when = localDay(old) === date.value ? old : new Date(y, m - 1, d, 12).getTime();
+      const when = dayOf(old) === date.value ? old : new Date(y, m - 1, d, 12).getTime();
       const name = title.value.trim() || t("Expense");
-      store.saveExpense({ id, groupID: group.id, kind: "expense", title: name, amount: draft.total, date: when, payerID, mode: draft.mode,
+      const expense = { id, groupID: group.id, kind: "expense", title: name, amount: draft.total, date: when, payerID, mode: draft.mode,
         typed: draft.mode === "even" ? {} : Object.fromEntries(Object.entries(draft.typed).filter(([key]) => draft.included.has(key))),
-        shares: draft.shares, authorID: original?.authorID ?? store.myID, madeAt: original?.madeAt ?? Date.now() });
+        shares: draft.shares, authorID: original?.authorID ?? store.myID, madeAt: original?.madeAt ?? Date.now() };
+      store.saveExpense(expense, repeat.value || null);
       if (original) return close();
       celebrate(panel, h("div.tile", {}, h("img", { src: "mark.png", alt: "" })), money(draft.total, group.currency), name);
     } },
     content: h("div.fields", { oninput: () => { isTouched = true; } },
-      h("div.card", {}, h("div.field.amount", {}, symbol, amount), h("div.field", {}, title), h("label.field", {}, h("span.grow", {}, t("Date")), date)),
+      h("div.card", {}, h("div.field.amount", {}, symbol, amount), h("div.field", {}, title), h("label.field", {}, h("span.grow", {}, t("Date")), date), h("label.field", {}, h("span.grow", {}, t("Repeat")), repeat)),
       photos.length > 0 && h("div.photos", {}, photos.map((p) => h("a", { href: p.url, target: "_blank", rel: "noopener noreferrer" }, h("img", { src: p.url, alt: t("Photo"), referrerpolicy: "no-referrer" })))),
       h("div.card", {}, h("label.field", {}, h("span.grow", {}, t("Paid by")), payer), h("div.field", {}, modes), list),
       left,
@@ -237,7 +242,11 @@ export function peopleSheet(store, group, { invite, leave }) {
     newName.value = "";
     show();
   };
+  const fewer = h("input.switch", { type: "checkbox", role: "switch", checked: Boolean(group.simplify), onchange: () => store.updateGroup(group.id, { simplify: fewer.checked }) });
+  const fewerCard = h("div.card", {}, h("label.field", {}, h("span.grow", {}, t("Fewer payments")), fewer));
   function show() {
+    // Between two people there's nothing to simplify.
+    fewerCard.hidden = store.people(group.id).length < 3 && !fewer.checked;
     list.replaceChildren(...store.people(group.id).map((m) => h("div.field", {}, avatar(m.name),
       m.userID === store.myID ? myName : h("span.grow", {}, m.name),
       !m.userID && h("span.quiet", { role: "img", "aria-label": t("Hasn't joined"), title: t("Hasn't joined") }, icon("away", 18)),
@@ -266,6 +275,7 @@ export function peopleSheet(store, group, { invite, leave }) {
     content: h("div.fields", {},
       h("button.main", { type: "button", onclick: (event) => busy(event, () => invite(group)) }, icon("share", 18), t("Invite")),
       h("div.card", {}, list, h("div.field", {}, newName)),
+      fewerCard,
       fields.element,
       h("button.danger", { type: "button", onclick: (event) => busy(event, async () => {
         if (!(await confirm(group.isMine ? t("Delete this group for everyone?") : t("Leave this group?"), leaveLabel))) return;

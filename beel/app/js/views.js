@@ -106,7 +106,8 @@ export function groupView({ store, id, act, search }) {
     const total = money(e.amount, currency);
     return h("button.line", { type: "button", onclick: () => act.editExpense(e) },
       h("span.grow", {},
-        h("span.title", {}, h("span", {}, e.title), store.photosOf(e.id).length > 0 && h("span.quiet", { role: "img", "aria-label": t("Has photos") }, icon("clip", 14))),
+        h("span.title", {}, h("span", {}, e.title), store.photosOf(e.id).length > 0 && h("span.quiet", { role: "img", "aria-label": t("Has photos") }, icon("clip", 14)),
+          store.ruleOf(e.id) && h("span.quiet", { role: "img", "aria-label": t("Repeats") }, icon("repeat", 14))),
         h("small", {}, e.payerID === me.id ? t("You paid %@", total) : t("%@ paid %@", nameOf(e.payerID), total))),
       h("span.end", {}, moved !== 0 && balance([{ minor: moved, currency }]), h("small", {}, day(e.date))));
   };

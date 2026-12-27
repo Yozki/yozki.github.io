@@ -7,13 +7,15 @@ const text = (value) => ({ value: value ?? "", type: "STRING" });
 const time = (value) => ({ value, type: "TIMESTAMP" });
 
 const write = {
-  Group: (g) => ({ name: text(g.name), emoji: text(g.emoji), currency: text(g.currency), madeAt: time(g.madeAt), editedAt: time(g.editedAt) }),
+  Group: (g) => ({ name: text(g.name), emoji: text(g.emoji), currency: text(g.currency), madeAt: time(g.madeAt), editedAt: time(g.editedAt),
+    ...(g.simplify === undefined ? {} : { simplify: { value: g.simplify ? 1 : 0, type: "INT64" } }) }),
   Member: (m) => ({ name: text(m.name), ...(m.userID ? { userID: text(m.userID) } : {}), editedAt: time(m.editedAt) }),
   Expense: (e) => ({
     kind: text(e.kind), title: text(e.title), amount: { value: e.amount, type: "INT64" }, date: time(e.date), payerID: text(e.payerID),
     mode: text(e.mode), typed: text(JSON.stringify(e.typed)), shares: text(JSON.stringify(e.shares)), authorID: text(e.authorID),
     madeAt: time(e.madeAt), editedAt: time(e.editedAt),
   }),
+  Repeat: (r) => ({ every: text(r.every), start: text(r.start), next: text(r.next), editedAt: time(r.editedAt) }),
 };
 
 function amounts(json) {
@@ -24,13 +26,15 @@ function amounts(json) {
 }
 
 const read = {
-  Group: (f, base, zone) => ({ id: base.id, isMine: zone.isMine, zoneID: zone.zoneID, name: f.name ?? "", emoji: f.emoji ?? "", currency: f.currency || "$", madeAt: f.madeAt ?? Date.now(), editedAt: f.editedAt ?? 0 }),
+  Group: (f, base, zone) => ({ id: base.id, isMine: zone.isMine, zoneID: zone.zoneID, name: f.name ?? "", emoji: f.emoji ?? "", currency: f.currency || "$", madeAt: f.madeAt ?? Date.now(), editedAt: f.editedAt ?? 0,
+    simplify: f.simplify === undefined ? undefined : f.simplify === 1 }),
   Member: (f, base) => ({ ...base, name: f.name ?? "", userID: f.userID || null, editedAt: f.editedAt ?? 0 }),
   Expense: (f, base) => ({
     ...base, kind: f.kind === "payment" ? "payment" : "expense", title: f.title ?? "", amount: f.amount ?? 0, date: f.date ?? Date.now(),
     payerID: f.payerID ?? "", mode: ["even", "percent"].includes(f.mode) ? f.mode : "amount", typed: amounts(f.typed), shares: amounts(f.shares),
     authorID: f.authorID ?? "", madeAt: f.madeAt ?? Date.now(), editedAt: f.editedAt ?? 0,
   }),
+  Repeat: (f, base) => ({ ...base, every: f.every ?? "", start: f.start ?? "", next: f.next ?? "", editedAt: f.editedAt ?? 0 }),
   Photo: (f, base) => ({ ...base, expenseID: f.expenseID ?? "", madeAt: f.madeAt ?? 0, url: f.image?.downloadURL?.replace("${f}", "receipt.jpg") ?? null }),
 };
 
@@ -42,7 +46,10 @@ export function shareCode(link) {
 /** CloudKit JS reports some failures by rejecting and others inside a successful answer. */
 async function ask(promise) {
   const answer = await promise;
-  if (answer.hasErrors) throw answer.errors[0];
+  if (answer.hasErrors) {
+    // In an all-or-nothing save, the others only say that something else went wrong.
+    throw answer.errors.find((error) => error.ckErrorCode !== "ATOMIC_ERROR") ?? answer.errors[0];
+  }
   return answer;
 }
 
@@ -92,6 +99,7 @@ export class Cloud {
         await this.#send();
         await this.#fetch(true);
         await this.#fetch(false);
+        await this.#addDue();
       } catch (error) { this.#note(error); }
       this.#store.changed();
       return this.problem === null;
@@ -116,6 +124,45 @@ export class Cloud {
       }
       this.#store.loaded.add(zoneID.zoneName);
     }
+  }
+
+  // MARK: Repeating expenses
+
+  /** Adds what repeating expenses owe by today. Only right after reading, so nothing is added from an old picture. */
+  async #addDue() {
+    // Every round either moves a rule on or reads what someone else did. The limit is for surprises.
+    for (let round = 0; round < 20; round++) {
+      let isDone = true;
+      for (const rule of [...this.#store.repeats.values()]) {
+        const group = this.#store.groups.get(rule.groupID);
+        const isWaiting = [rule, ...this.#store.series(rule.id)].some(({ id }) => this.#pending.has(id));
+        const due = group && this.#store.me(group.id) && !isWaiting && this.#store.due(rule);
+        if (!due) continue;
+        if (due.isOver) this.#store.stopRepeat(rule.id);
+        else {
+          isDone = false;
+          if (!(await this.#commit(due, group))) await this.#fetch(group.isMine);
+        }
+      }
+      if (isDone) return;
+    }
+  }
+
+  /** All or nothing, and only if nobody changed the rule: two people opening Beel at once can't add the same rent twice. */
+  async #commit({ expenses, rule }, group) {
+    const records = [...expenses.map((e) => ({ recordName: e.id, recordType: "Expense", fields: write.Expense(e) })),
+      { recordName: rule.id, recordType: "Repeat", fields: write.Repeat(rule), recordChangeTag: this.#tags.get(rule.id) }];
+    try {
+      const saved = await ask(this.#database(group.isMine).newRecordsBatch({ zoneID: group.zoneID, atomic: true }).createOrUpdate(records).commit());
+      for (const record of saved.records) this.#tags.set(record.recordName, record.recordChangeTag);
+    } catch (error) {
+      // iCloud says "try again later" to the second of two saves at the same instant.
+      if (["CONFLICT", "EXISTS", "NOT_FOUND", "TRY_AGAIN_LATER"].includes(error.ckErrorCode)) return false;
+      throw error;
+    }
+    for (const e of expenses) this.#store.expenses.set(e.id, e);
+    this.#store.repeats.set(rule.id, rule);
+    return true;
   }
 
   #receive(record, zone) {

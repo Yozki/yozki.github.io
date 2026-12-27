@@ -1,8 +1,12 @@
-import { balances, digitsOf } from "./core.js";
+import { SplitDraft, balances, dayAfter, dayOf, digitsOf, dueDays, isReadable, noonOf, simplified } from "./core.js";
 
 export const newID = () => crypto.randomUUID().toUpperCase();
 /** Edits always move forward in time, even if this computer's clock is behind. */
 const stamp = (old = 0) => Math.max(Date.now(), old + 1);
+/** Every expense in a repeating series has an ID starting with the same base. */
+const baseOf = (expenseID) => expenseID.split(".")[0];
+/** iCloud takes at most 200 records at once. */
+const mostAtOnce = 150;
 const byName = (a, b) => {
   const [x, y] = [a.name.toLowerCase(), b.name.toLowerCase()];
   return x < y ? -1 : x > y ? 1 : a.id < b.id ? -1 : 1;
@@ -13,20 +17,21 @@ export class Store extends EventTarget {
   myID = null;
   myName = "";
   symbol = "$";
-  groups = new Map(); // { id, isMine, zoneID, name, emoji, currency, madeAt, editedAt }
+  groups = new Map(); // { id, isMine, zoneID, name, emoji, currency, simplify, madeAt, editedAt }
   members = new Map(); // { id, groupID, name, userID, editedAt }
   expenses = new Map(); // { id, groupID, kind, title, amount, date, payerID, mode, typed, shares, authorID, madeAt, editedAt }
   photos = new Map(); // { id, groupID, expenseID, madeAt, url }
+  repeats = new Map(); // { id, groupID, every, start, next, editedAt }
   loaded = new Set();
   lastGroupID = null;
   outbox = null;
 
   changed() { this.dispatchEvent(new Event("change")); }
 
-  table(type) { return { Group: this.groups, Member: this.members, Expense: this.expenses, Photo: this.photos }[type]; }
+  table(type) { return { Group: this.groups, Member: this.members, Expense: this.expenses, Photo: this.photos, Repeat: this.repeats }[type]; }
   /** The type and value behind a record name, whatever it is. */
   find(id) {
-    for (const type of ["Group", "Member", "Expense", "Photo"]) {
+    for (const type of ["Group", "Member", "Expense", "Photo", "Repeat"]) {
       const item = this.table(type).get(id);
       if (item) return { type, item, groupID: type === "Group" ? id : item.groupID };
     }
@@ -69,7 +74,32 @@ export class Store extends EventTarget {
 
   balances(groupID) {
     const me = this.me(groupID);
-    return me ? balances([...this.expenses.values()].filter((e) => e.groupID === groupID), me.id) : {};
+    if (!me) return {};
+    return (this.groups.get(groupID)?.simplify ? simplified : balances)([...this.expenses.values()].filter((e) => e.groupID === groupID), me.id);
+  }
+
+  /** The rule an expense repeats by, if it does. */
+  ruleOf(expenseID) { return this.repeats.get(`${baseOf(expenseID)}.repeat`); }
+
+  series(expenseID) {
+    const base = baseOf(expenseID);
+    return [...this.expenses.values()].filter((e) => baseOf(e.id) === base);
+  }
+
+  /** What a rule has to add by today: copies of its latest expense, and the rule moved on. */
+  due(rule, today = dayOf(Date.now())) {
+    if (!isReadable(rule) || rule.next > today) return null;
+    const latest = this.series(rule.id).sort((a, b) => b.date - a.date || (a.id < b.id ? 1 : -1))[0];
+    if (!latest) return { isOver: true };
+    const days = dueDays(rule, today);
+    const now = days.slice(0, mostAtOnce);
+    const expenses = now.map((day) => {
+      const id = `${baseOf(rule.id)}.${day}`;
+      const draft = new SplitDraft({ total: latest.amount, mode: latest.mode, included: Object.keys(latest.shares), typed: latest.typed, seed: id });
+      const madeAt = Date.now();
+      return { ...latest, id, date: noonOf(day), shares: draft.isValid ? draft.shares : latest.shares, authorID: this.myID, madeAt, editedAt: madeAt };
+    }).filter((e) => !this.expenses.has(e.id));
+    return { expenses, rule: { ...rule, next: days[mostAtOnce] ?? dayAfter(rule.start, rule.every, today) } };
   }
 
   /** Everyone I share a balance with: [{ id, name, parts: [{ group, member, minor, currency }] }]. */
@@ -130,11 +160,27 @@ export class Store extends EventTarget {
 
   removeMember(member) { if (this.canRemove(member)) this.#drop([member.id]); }
 
-  saveExpense(expense) {
+  /** `every` is how often it repeats, null for never. Left out, its schedule stays as it is. */
+  saveExpense(expense, every) {
     const old = this.expenses.get(expense.id);
     this.expenses.set(expense.id, { ...expense, editedAt: stamp(old?.editedAt) });
     this.lastGroupID = expense.groupID;
     this.#push(expense.id);
+    if (every !== undefined) this.#setRepeat(expense, every, old);
+  }
+
+  #setRepeat(expense, every, old) {
+    const rule = this.ruleOf(expense.id);
+    if (!every) {
+      if (rule) this.#drop([rule.id]);
+      return;
+    }
+    const [day, today] = [dayOf(expense.date), dayOf(Date.now())];
+    const isMoved = old && rule && dayOf(old.date) === rule.start && day !== rule.start;
+    if (rule?.every === every && !isMoved) return;
+    const id = `${baseOf(expense.id)}.repeat`;
+    this.repeats.set(id, { id, groupID: expense.groupID, every, start: day, next: dayAfter(day, every, today), editedAt: stamp(rule?.editedAt) });
+    this.#push(id);
   }
 
   recordPayment(payer, receiver, amount) {
@@ -144,14 +190,19 @@ export class Store extends EventTarget {
       mode: "amount", typed: {}, shares: { [receiver.id]: amount }, authorID: this.myID, madeAt: now });
   }
 
-  deleteExpense(id) { this.#drop([...this.photosOf(id).map((p) => p.id), id]); }
+  deleteExpense(id) {
+    const rule = this.series(id).length === 1 && this.ruleOf(id);
+    this.#drop([...this.photosOf(id).map((p) => p.id), ...(rule ? [rule.id] : []), id]);
+  }
+
+  stopRepeat(id) { this.#drop([id]); }
 
   // MARK: Local removal (nothing is sent)
 
-  forget(id) { for (const table of [this.members, this.expenses, this.photos]) table.delete(id); }
+  forget(id) { for (const table of [this.members, this.expenses, this.photos, this.repeats]) table.delete(id); }
 
   forgetGroup(groupID) {
-    for (const table of [this.members, this.expenses, this.photos]) {
+    for (const table of [this.members, this.expenses, this.photos, this.repeats]) {
       for (const item of [...table.values()]) if (item.groupID === groupID) table.delete(item.id);
     }
     this.groups.delete(groupID);

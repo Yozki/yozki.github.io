@@ -148,9 +148,9 @@ dialog::backdrop { background: #0C012973; }
 .field, .split { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 6px 16px; border: 0; background: none; text-align: start; }
 .card > * + *, .card > div:not(.field, .emojis) > * + * { border-top: 1px solid var(--line); }
 input, select { min-width: 0; border: 0; background: none; border-radius: 6px; }
-.field input:not([type="date"]) { flex: 1; min-height: 40px; }
+.field input:not([type="date"], .switch) { flex: 1; min-height: 40px; }
 .field input:focus, .part input:focus, .settle input:focus, #start input:focus { outline: none; }
-.field:focus-within:has(input:focus), .part input:focus, .settle input:focus { background: #B285FC1F; }
+.field:focus-within:has(input:not(.switch):focus), .part input:focus, .settle input:focus { background: #B285FC1F; }
 input::placeholder { color: var(--quiet); opacity: 1; }
 select { max-width: 60%; min-height: 40px; text-align: end; } select option { color: #17014A; background: #fff; }
 select.title { display: block; max-width: 220px; font-weight: 600; text-align: center; }
@@ -159,6 +159,9 @@ select.title { display: block; max-width: 220px; font-weight: 600; text-align: c
 .tabs.light { width: 100%; background: var(--line); } .tabs.light button { color: var(--text); } .tabs.light [aria-checked="true"] { background: var(--card); box-shadow: 0 1px 4px #0002; }
 .split label { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; min-height: 40px; cursor: pointer; }
 .split input[type="checkbox"] { width: 22px; height: 22px; margin: 0; accent-color: var(--tint); }
+.switch { position: relative; flex: none; width: 48px; height: 28px; margin: 0; border-radius: 99px; background: var(--line); appearance: none; cursor: pointer; transition: background .2s; }
+.switch::before { content: ""; position: absolute; inset: 3px auto auto 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px #0004; transition: translate .2s; }
+.switch:checked { background: var(--lilac); } .switch:checked::before { translate: 20px; }
 .part { display: flex; align-items: center; gap: 4px; } .part input { width: 104px; min-height: 40px; text-align: end; }
 .left { padding: 0 16px; } .left:empty { display: none; }
 .photos { display: flex; gap: 12px; overflow-x: auto; } .photos img { width: 88px; height: 88px; border-radius: 12px; object-fit: cover; }

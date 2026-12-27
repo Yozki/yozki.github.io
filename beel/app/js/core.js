@@ -145,6 +145,32 @@ export function balances(expenses, me) {
   return Object.fromEntries(Object.entries(result).filter(([, value]) => value !== 0));
 }
 
+/** The fewest-payments version: everyone's total stays the same, but who pays whom can change. See Config/data-format.md. */
+export function payments(expenses) {
+  const net = {};
+  for (const { payerID, shares } of expenses) {
+    for (const [id, share] of Object.entries(shares)) {
+      net[payerID] = (net[payerID] ?? 0) + share;
+      net[id] = (net[id] ?? 0) - share;
+    }
+  }
+  const people = Object.keys(net).sort();
+  // The first of equals wins, so ties go to the smaller ID.
+  const most = (sign) => people.reduce((best, id) => (net[id] * sign > (best ? net[best] * sign : 0) ? id : best), null);
+  const result = [];
+  for (let from, to; (from = most(-1)) && (to = most(1));) {
+    const amount = Math.min(-net[from], net[to]);
+    net[from] += amount;
+    net[to] -= amount;
+    result.push({ from, to, amount });
+  }
+  return result;
+}
+
+/** Like `balances`, from the payments I'm in. */
+export const simplified = (expenses, me) => Object.fromEntries(payments(expenses).filter(({ from, to }) => from === me || to === me)
+  .map(({ from, to, amount }) => (to === me ? [from, amount] : [to, -amount])));
+
 export const effect = (expense, me) => (expense.payerID === me ? expense.amount : 0) - (expense.shares[me] ?? 0);
 
 /** One sum per symbol: [{ symbol, minor, digits }]. Different symbols are never mixed. */
@@ -156,6 +182,44 @@ export function addUp(amounts) {
     sums.set(symbol, { symbol, digits: most, minor: rescale(old.minor, old.digits, most) + rescale(minor, digits, most) });
   }
   return [...sums.values()].filter((sum) => sum.minor !== 0).sort((a, b) => (a.symbol < b.symbol ? -1 : 1));
+}
+
+// MARK: Repeating. Days are text, "2027-01-31", so time zones can't move them. See Config/data-format.md.
+
+/** The day it was here at that moment. */
+export function dayOf(ms) {
+  const d = new Date(ms);
+  return new Date(ms - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
+}
+/** Noon in UTC, which is the same day almost everywhere. */
+export const noonOf = (day) => Date.parse(`${day}T12:00:00Z`);
+
+/** start + n × every. A day that doesn't exist becomes the last of its month. */
+function step(start, every, n) {
+  const [, count, unit] = every.match(/^P(\d+)([WMY])$/);
+  const [y, m, d] = start.split("-").map(Number);
+  if (unit === "W") return new Date(Date.UTC(y, m - 1, d + 7 * count * n)).toISOString().slice(0, 10);
+  const month = m - 1 + count * n * (unit === "Y" ? 12 : 1);
+  const last = new Date(Date.UTC(y, month + 1, 0)).getUTCDate();
+  return new Date(Date.UTC(y, month, Math.min(d, last))).toISOString().slice(0, 10);
+}
+
+const isDay = (text) => /^[12]\d{3}-\d\d-\d\d$/.test(text) && !Number.isNaN(noonOf(text)) && new Date(noonOf(text)).toISOString().startsWith(text);
+/** Rules from a newer version may say things this one can't follow. Those are left alone. */
+export const isReadable = ({ every, start, next }) => /^P[1-9]\d{0,2}[WMY]$/.test(every) && isDay(start) && isDay(next);
+
+/** The schedule's first day after both `start` and `day`. */
+export function dayAfter(start, every, day) {
+  let n = 1;
+  while (step(start, every, n) <= day) n += 1;
+  return step(start, every, n);
+}
+
+/** The schedule's days from `next` to `today`. */
+export function dueDays({ start, every, next }, today) {
+  const result = [];
+  for (let n = 1, day; (day = step(start, every, n)) <= today; n += 1) if (day >= next) result.push(day);
+  return result;
 }
 
 // MARK: Search
