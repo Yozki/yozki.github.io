@@ -26,6 +26,13 @@ const remembered = {
   set(key, value) { try { localStorage.setItem(`beel.${key}`, value); } catch { /* Private windows can refuse. */ } },
 };
 
+/** The field stays the same element while the page around it is redrawn, so typing is never interrupted. */
+const search = { isOpen: false, groupID: null, field: h("input.find", { type: "search", placeholder: t("Search"), "aria-label": t("Search"), autocomplete: "off", enterkeyhint: "search",
+  oninput: () => render(), onkeydown: (event) => {
+    if (event.key === "Escape") act.closeSearch();
+    if (event.key === "Enter") search.field.blur();
+  } }) };
+
 // MARK: Where we are
 
 function route() {
@@ -42,6 +49,8 @@ const act = {
   editExpense(expense) { expenseSheet(store, store.groups.get(expense.groupID), expense); },
   payment(payment) { paymentSheet(store, payment); },
   settle(me, other, balance) { settleSheet(store, me, other, balance); },
+  openSearch() { search.isOpen = true; render(); search.field.focus(); },
+  closeSearch() { search.isOpen = false; search.field.value = ""; render(); },
   joinLink() { linkSheet(join); },
   people(group) {
     peopleSheet(store, group, {
@@ -83,11 +92,14 @@ function render() {
   const selected = showsHome ? (wide.matches ? groups[0]?.id : undefined) : id;
   const focused = document.activeElement?.closest("a[href]")?.getAttribute("href");
 
+  const isTyping = document.activeElement === search.field;
+  if (search.groupID !== selected) Object.assign(search, { isOpen: false, groupID: selected }).field.value = "";
+
   document.body.className = showsHome ? "at-home" : "at-detail";
   const homeScroll = $("home").scrollTop;
   $("home").replaceChildren(...homeView({ store, tab, problem: cloud?.problem, selected, act }).flat(Infinity).filter(Boolean));
   $("home").scrollTop = homeScroll;
-  const detail = kind === "person" ? personView({ store, id, act }) : selected ? groupView({ store, id: selected, act }) : [wave("beel")];
+  const detail = kind === "person" ? personView({ store, id, act }) : selected ? groupView({ store, id: selected, act, search }) : [wave("beel")];
   const isSame = $("detail").dataset.id === String(selected);
   // On a phone the whole page scrolls; next to the list, only the lines do.
   const scrollers = () => [$("detail"), $("detail").querySelector(".lines, .receipt")];
@@ -96,6 +108,7 @@ function render() {
   $("detail").dataset.id = String(selected);
   $("detail").replaceChildren(...detail);
   scrollers().forEach((element, n) => { if (element) element.scrollTop = detailScroll[n]; });
+  if (isTyping && search.isOpen) search.field.focus({ preventScroll: true });
   if (focused) document.querySelector(`a[href="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
 
   const current = (kind !== "person" && groups.find((g) => g.id === selected)) || groups.find((g) => g.id === store.lastGroupID) || groups[0];

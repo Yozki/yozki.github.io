@@ -158,6 +158,15 @@ export function addUp(amounts) {
   return [...sums.values()].filter((sum) => sum.minor !== 0).sort((a, b) => (a.symbol < b.symbol ? -1 : 1));
 }
 
+// MARK: Search
+
+const plain = (text) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+/** Whether every typed word is somewhere in `texts`, ignoring case and accents. */
+export function matches(query, texts) {
+  const all = plain(texts.join("\n"));
+  return plain(query).split(/\s+/).every((word) => all.includes(word));
+}
+
 // MARK: The wavy edge of a group's header, the same curve the iPhone draws for that group.
 
 export function cutEdge(seed) {

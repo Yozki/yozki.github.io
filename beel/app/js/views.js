@@ -1,4 +1,4 @@
-import { addUp, cutEdge, effect, getLocale, money } from "./core.js";
+import { addUp, cutEdge, editable, digitsOf, effect, getLocale, matches, money } from "./core.js";
 import { h, icon } from "./dom.js";
 import { t } from "./text.js";
 
@@ -88,13 +88,18 @@ export function wave(seed) {
 
 const backLink = () => h("a.round.back", { href: "#/", "aria-label": t("Back"), title: t("Back") }, icon("back"));
 
-export function groupView({ store, id, act }) {
+export function groupView({ store, id, act, search }) {
   const group = store.groups.get(id);
   const me = store.me(id);
   if (!group || !me) return [h("div.head", {}, h("header.bar", {}, backLink(), h("span.grow"))), wave(id), h("div.empty", {}, h("p", {}, t("This group is gone")))];
   const owed = store.balances(id);
   const currency = group.currency;
   const nameOf = (memberID) => (memberID === me.id ? t("You") : store.members.get(memberID)?.name ?? "?");
+
+  const history = store.history(id);
+  const query = search.isOpen ? search.field.value.trim() : "";
+  const shown = !query ? history : history.filter((e) => matches(query, [e.title, nameOf(e.payerID),
+    ...(e.kind === "payment" ? Object.keys(e.shares).map(nameOf) : []), money(e.amount, currency), editable(e.amount, digitsOf(currency))]));
 
   const expense = (e) => {
     const moved = effect(e, me.id);
@@ -111,12 +116,15 @@ export function groupView({ store, id, act }) {
 
   return [
     h("div.head", {},
-      h("header.bar", {}, backLink(), h("h1", {}, `${group.emoji} ${group.name}`), roundButton("people", t("People"), () => act.people(group))),
+      h("header.bar", {}, backLink(), search.isOpen ? search.field : h("h1", {}, `${group.emoji} ${group.name}`),
+        search.isOpen ? roundButton("close", t("Close"), act.closeSearch) : history.length > 0 && roundButton("search", t("Search"), act.openSearch),
+        roundButton("people", t("People"), () => act.people(group))),
       h("div.head-rows", {},
         h("div.row.mine", {}, h("span.grow", {}, t("Your balance")), balance(Object.values(owed).map((minor) => ({ minor, currency })))),
         store.people(id).filter((m) => owed[m.id]).map((m) => row(avatar(m.name), m.name, [{ minor: owed[m.id], currency }], { onclick: () => act.settle(me, m, owed[m.id]) })))),
     wave(id),
-    h("div.lines", {}, store.history(id).map((e) => (e.kind === "payment" ? payment(e) : expense(e)))),
+    h("div.lines", {}, shown.map((e) => (e.kind === "payment" ? payment(e) : expense(e))),
+      history.length > 0 && !shown.length && h("p.quiet.nothing", { role: "status" }, t("Nothing found"))),
   ];
 }
 

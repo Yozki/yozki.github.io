@@ -45,6 +45,10 @@ small { font-size: 13px; color: var(--quiet); }
 #home:has(.empty)::before { height: 320px; }
 .bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 72px; padding-top: env(safe-area-inset-top); color: var(--on-band); }
 .bar h1 { flex: 1; min-width: 0; text-align: center; font-size: 17px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.find { flex: 1; min-width: 0; height: 44px; padding: 0 18px; border-radius: 99px; background: var(--track); appearance: none; }
+.find::placeholder { color: var(--on-band-quiet); } .find::-webkit-search-cancel-button { display: none; }
+.find:focus { outline: 1.5px solid var(--lilac); outline-offset: 0; }
+.nothing { padding: 32px 0; text-align: center; }
 .spacer { width: 44px; }
 .round { display: grid; place-items: center; width: 44px; height: 44px; flex: none; border: 0; border-radius: 50%; background: var(--button); color: var(--on-band); }
 .round:hover { background: var(--button-over); }
@@ -111,6 +115,7 @@ small { font-size: 13px; color: var(--quiet); }
   .head { position: relative; flex: none; min-height: 210px; background: none; }
   .head > * { position: relative; }
   .head::before, #detail:not(.group)::before { content: ""; position: absolute; inset: 0 0 auto calc(-1 * var(--side)); height: 100%; background: radial-gradient(circle at calc(100% - 70px) 0, transparent 89px, var(--band-ring) 90px 170px, transparent 171px) var(--band); }
+  .head .find { flex: 0 1 680px; margin-inline: auto; } .head h1 { padding-left: 56px; }
   .head-rows { max-height: 42vh; overflow-y: auto; }
   .wave { position: relative; z-index: 1; flex: none; width: 100vw; margin-left: calc(-1 * var(--side)); pointer-events: none; }
   /* The list slides under the wave. */
