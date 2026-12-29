@@ -16,7 +16,7 @@
 <link rel="icon" href="../landing/icon.png">
 <link rel="apple-touch-icon" href="../landing/icon.png">
 <link rel="preload" href="../landing/gabarito.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="../landing/style.css?v=2">
+<link rel="stylesheet" href="../landing/style.css?v=3">
 </head>
 <body>
 <header class="hero">
@@ -89,6 +89,19 @@
       <article><h2>Salda y a otra cosa</h2><p>Páguense como quieran y márcalo como pagado.</p><img class="phone" loading="lazy" src="../landing/settle-es.webp?v=2" width="760" height="1616" alt="Beel confirma que Ana te pagó $2,081.70."></article>
     </div>
   </section>
+  <section class="more">
+    <div class="wide">
+      <h2>Y lo aburrido se hace solo</h2>
+      <ul>
+      <li><div class="art rent" aria-hidden="true"><div class="slip"><span class="emoji">🏠</span><span><strong>Renta</strong><small>↻ Cada mes</small></span><b>$12,000</b></div></div><h3>La renta se agrega sola</h3><p>Repite un gasto cada semana, mes o año.</p></li>
+      <li><div class="art fewer" aria-hidden="true"><div class="debts"><i class="face shade1">A</i><s></s><i class="face shade2">L</i><s></s><i class="face shade3">S</i></div><div class="debts short"><i class="face shade1">A</i><s></s><i class="face shade3">S</i></div></div><h3>Menos pagos</h3><p>En grupos grandes, Beel combina las deudas para que menos personas tengan que pagarse entre sí.</p></li>
+      <li><div class="art find" aria-hidden="true"><div class="query"><svg viewBox="0 0 20 20" width="20" height="20"><circle cx="8.5" cy="8.5" r="6"/><path d="M13 13l5 5"/></svg>mariscos</div><div class="slip"><span><strong>Mariscos</strong><small>Ana pagó $1,860.00</small></span><small>14 mar</small></div></div><h3>Encuentra aquella cena de marzo</h3><p>Busca entre todos los gastos de un grupo.</p></li>
+      <li><div class="art alert" aria-hidden="true"><div class="note"><img src="../landing/icon.png" width="40" height="40" alt=""><span><strong>🏖️ Mazatlán</strong>Luis agregó Taxi. Te toca: $90.00</span><small>ahora</small></div></div><h3>Nadie tiene que preguntar</h3><p>Tu iPhone te avisa cuando alguien agrega un gasto en el que participas.</p></li>
+      <li><div class="art person" aria-hidden="true"><div class="slip"><i class="face shade1">A</i><span><strong>Ana</strong><small>🏖️ 🏠</small></span><b class="plus">+$664.93</b></div></div><h3>Un saldo por persona</h3><p>No importa cuántos grupos compartan: ves un solo número.</p></li>
+      <li><div class="art invite" aria-hidden="true"><div class="crew"><i class="face shade0">T</i><i class="face shade1">A</i><i class="face shade2">L</i><i class="face shade3">S</i><i class="face plus-one">+</i></div></div><h3>Invita con un enlace</h3><p>Todo el grupo ve la misma lista y puede agregar gastos.</p></li>
+      </ul>
+    </div>
+  </section>
   <section class="page web">
     <div class="wide">
       <h2>Tus grupos, en pantalla grande</h2>
@@ -102,7 +115,7 @@
         <h2>Gratis, menos una cosita</h2>
         <p class="soft">Sin suscripción y sin anuncios.</p>
         <h2>Tus cuentas son tuyas</h2>
-        <p class="soft">Los grupos viven en iCloud, no en nuestros servidores. Ni siquiera tenemos. No podemos ver tus gastos y nadie te rastrea.</p>
+        <p class="soft">Los grupos viven en iCloud, no en nuestros servidores. Ni siquiera tenemos. No podemos ver tus gastos, y la app no tiene anuncios ni rastreadores.</p>
       </div>
       <div class="receipt"><ul class="paper">
         <li><span>Grupos y personas</span><b>$0</b></li>
@@ -138,7 +151,7 @@
     <footer><a href="../support/#es">Ayuda</a><a href="../privacy/#es">Privacidad</a><a href="mailto:support@yozki.net">support@yozki.net</a></footer>
   </div>
 </div>
-<script src="../landing/main.js?v=2"></script>
+<script src="../landing/main.js?v=3"></script>
 <script>
 document.querySelector("[data-lang]").addEventListener("click", (event) => {
   try { localStorage.setItem("beel.site", event.currentTarget.dataset.lang); } catch { /* Then it's asked again next time. */ }
