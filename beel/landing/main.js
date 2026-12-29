@@ -116,43 +116,62 @@ document.querySelectorAll("[data-logo]").forEach(logo);
   seen.observe(button);
 }
 
-/* Try it: a dinner to split. Cents work as in the app, so the shares always add up to the total. */
+/* Try it: a scanned dinner, split by who had what, with the app's own rules (Shared/LineSplit.swift). */
 {
-  const form = document.querySelector("#try"), amount = form.querySelector("#amount"), rows = form.querySelector("#shares");
-  const summary = form.querySelector("#owed"), chips = [...form.querySelectorAll("#people input")], add = form.querySelector("#add");
-  const added = form.querySelector("#added"), drawing = logo(added.querySelector("svg")), say = form.dataset;
+  const form = document.querySelector("#try"), people = [...form.querySelectorAll("#people button")], everyone = people.map((_, i) => i);
+  const added = form.querySelector("#added"), drawing = logo(added.querySelector("svg")), total = 154_000;
+  const lines = [...form.querySelectorAll("#lines [data-cents]")].map((row) => ({
+    row, cents: Number(row.dataset.cents), had: new Set([...row.dataset.had].map(Number)), // Empty means everyone.
+    button: row.querySelector(".line"), who: row.querySelector(".who"), picks: [...row.querySelectorAll(".pick button")],
+  }));
+  let open = lines.find((line) => line.button.getAttribute("aria-expanded") === "true"), selected = null;
+
   const money = (cents) => "$" + (cents / 100).toLocaleString("en-US", { minimumFractionDigits: 2 });
-  const total = () => {
-    const clean = amount.value.replace(/[^\d.]/g, ""), value = Math.round(parseFloat(clean) * 100);
-    return Number.isFinite(value) ? Math.min(value, 99_999_999) : 0;
+  /** Splits by weight, exact to the cent: the largest remainders get the spare ones. */
+  const weighted = (cents, weights) => {
+    const sum = weights.reduce((a, b) => a + b, 0), exact = weights.map((weight) => (cents * weight) / sum), shares = exact.map(Math.floor);
+    const spare = cents - shares.reduce((a, b) => a + b, 0);
+    exact.map((value, i) => [value - shares[i], i]).sort((a, b) => b[0] - a[0]).slice(0, spare).forEach(([, i]) => shares[i]++);
+    return shares;
+  };
+  /** The first to claim one of everyone's lines has it alone. */
+  const tap = (line, person) => {
+    if (!line.had.delete(person)) line.had.add(person);
+    if (line.had.size === everyone.length) line.had.clear();
   };
   const show = () => {
-    const cents = total(), people = chips.filter((chip) => chip.checked), each = Math.floor(cents / (people.length || 1)), spare = cents - each * people.length;
-    rows.replaceChildren(...people.map((chip, i) => {
-      const row = document.createElement("li"), name = document.createElement("span"), share = document.createElement("b");
-      name.textContent = chip.value;
-      share.textContent = money(each + (i < spare ? 1 : 0));
-      row.append(name, share);
-      return row;
-    }));
-    const mine = people.findIndex((chip) => chip.dataset.me !== undefined);
-    summary.textContent = money(cents - (mine < 0 ? 0 : each + (mine < spare ? 1 : 0)));
-    add.disabled = !cents || !people.length;
+    const had = everyone.map(() => 0);
+    for (const line of lines) {
+      const theirs = line.had.size ? line.had : new Set(everyone);
+      weighted(line.cents, everyone.map((i) => (theirs.has(i) ? 1 : 0))).forEach((part, i) => { had[i] += part; });
+      line.button.setAttribute("aria-expanded", line === open);
+      line.row.classList.toggle("lit", line === open || line.had.has(selected));
+      line.picks.forEach((pick, i) => pick.setAttribute("aria-pressed", line.had.has(i)));
+      if (line.had.size) line.who.replaceChildren(...everyone.filter((i) => line.had.has(i)).map((i) => people[i].querySelector(".face").cloneNode(true)));
+      else line.who.textContent = form.dataset.everyone;
+    }
+    const shares = weighted(total, had);
+    people.forEach((person, i) => {
+      person.setAttribute("aria-pressed", i === selected);
+      person.querySelector("b").textContent = money(shares[i]);
+    });
   };
-  amount.addEventListener("input", show);
-  form.addEventListener("change", (event) => {
-    // Someone has to have eaten.
-    if (event.target.type === "checkbox" && !chips.some((chip) => chip.checked)) event.target.checked = true;
-    show();
-  });
+  people.forEach((person, i) => person.addEventListener("click", () => { selected = selected === i ? null : i; open = null; show(); }));
+  for (const line of lines) {
+    line.button.addEventListener("click", () => {
+      if (selected === null) open = open === line ? null : line; else tap(line, selected);
+      show();
+    });
+    line.picks.forEach((pick, i) => pick.addEventListener("click", () => { tap(line, i); show(); }));
+  }
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
-    if (add.disabled) return;
-    added.querySelector("b").textContent = money(total());
+    if (added.classList.contains("on")) return;
+    added.querySelector("b").textContent = money(total);
     added.querySelector("span").textContent = "";
     added.classList.add("on");
     await drawing.play();
-    added.querySelector("span").textContent = say.done;
+    added.querySelector("span").textContent = form.dataset.done;
     added.classList.add("closed");
     setTimeout(() => added.classList.remove("on", "closed"), 1700);
   });

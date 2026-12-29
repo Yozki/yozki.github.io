@@ -16,7 +16,7 @@
 <link rel="icon" href="../landing/icon.png">
 <link rel="apple-touch-icon" href="../landing/icon.png">
 <link rel="preload" href="../landing/gabarito.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="../landing/style.css">
+<link rel="stylesheet" href="../landing/style.css?v=2">
 </head>
 <body>
 <header class="hero">
@@ -36,22 +36,48 @@
         <a class="other" href="../app/">Úsalo en la web</a>
       </div>
     </div>
-    <img class="phone" src="../landing/group-es.webp" width="760" height="1616" alt="Un grupo llamado Mazatlán en Beel: tu saldo con Ana, Luis y Sofía, y la lista de gastos compartidos.">
+    <img class="phone" src="../landing/group-es.webp?v=2" width="760" height="1616" alt="Un grupo llamado Mazatlán en Beel: tu saldo con Ana, Luis y Sofía, y la lista de gastos compartidos.">
   </div>
   <svg class="wave" viewBox="0 0 1200 100" preserveAspectRatio="none" aria-hidden="true"><path class="line" d="M0 42C230 2 430 14 640 52S1010 84 1200 34V100H0Z"/><path class="fill" d="M0 48C230 14 430 30 640 66S1010 90 1200 38V101H0Z"/></svg>
 </header>
 <main>
   <section class="page">
-    <form id="try" class="split wide" data-done="Cena">
+    <form id="try" class="split wide" data-done="Cena" data-everyone="Todos">
       <div>
-        <h2>¿Quiénes cenaron?</h2>
-        <p class="soft">Toca para agregar o quitar gente. Cada centavo encuentra a su dueño.</p>
-        <fieldset id="people" aria-label="Quiénes cenaron"><label><input type="checkbox" id="p0" value="Tú" data-me checked>Tú</label><label><input type="checkbox" id="p1" value="Ana" checked>Ana</label><label><input type="checkbox" id="p2" value="Luis" checked>Luis</label><label><input type="checkbox" id="p3" value="Sofía" checked>Sofía</label><label><input type="checkbox" id="p4" value="Diego">Diego</label></fieldset>
+        <h2>Escanea y toca quién pidió qué</h2>
+        <p class="soft">Beel lee cada línea del ticket. Toca una y elige quién la pidió. Los impuestos y la propina se reparten según lo que consumió cada quien.</p>
+        <div id="people" role="group" aria-label="Quiénes fueron"><button type="button" aria-pressed="false"><i class="face shade0">T</i>Tú<b></b></button><button type="button" aria-pressed="false"><i class="face shade1">A</i>Ana<b></b></button><button type="button" aria-pressed="false"><i class="face shade2">L</i>Luis<b></b></button><button type="button" aria-pressed="false"><i class="face shade3">S</i>Sofía<b></b></button></div>
+        <p class="soft hint">Pruébalo aquí. En la app, el escaneo es una compra única y opcional.</p>
       </div>
       <div class="receipt"><div class="paper">
-        <div class="bill"><label for="amount">Cena</label><span>$<input id="amount" inputmode="decimal" autocomplete="off" maxlength="9" value="1280" aria-label="Total de la cena"></span></div>
-        <ul id="shares"></ul>
-        <div class="sum"><span>Te deben</span><b id="owed" aria-live="polite"></b></div>
+        <ul id="lines">
+        <li data-cents="16000" data-had="">
+          <button type="button" class="line" aria-expanded="false"><span>Guacamole</span><small class="who">Todos</small><b>$160.00</b></button>
+          <div class="pick"><button type="button" aria-pressed="false"><i class="face shade0">T</i>Tú</button><button type="button" aria-pressed="false"><i class="face shade1">A</i>Ana</button><button type="button" aria-pressed="false"><i class="face shade2">L</i>Luis</button><button type="button" aria-pressed="false"><i class="face shade3">S</i>Sofía</button></div>
+        </li>
+        <li data-cents="24500" data-had="0">
+          <button type="button" class="line" aria-expanded="false"><span>Tacos de camarón</span><small class="who">Todos</small><b>$245.00</b></button>
+          <div class="pick"><button type="button" aria-pressed="false"><i class="face shade0">T</i>Tú</button><button type="button" aria-pressed="false"><i class="face shade1">A</i>Ana</button><button type="button" aria-pressed="false"><i class="face shade2">L</i>Luis</button><button type="button" aria-pressed="false"><i class="face shade3">S</i>Sofía</button></div>
+        </li>
+        <li data-cents="28000" data-had="13">
+          <button type="button" class="line" aria-expanded="true"><span>Ceviche</span><small class="who">Todos</small><b>$280.00</b></button>
+          <div class="pick"><button type="button" aria-pressed="false"><i class="face shade0">T</i>Tú</button><button type="button" aria-pressed="false"><i class="face shade1">A</i>Ana</button><button type="button" aria-pressed="false"><i class="face shade2">L</i>Luis</button><button type="button" aria-pressed="false"><i class="face shade3">S</i>Sofía</button></div>
+        </li>
+        <li data-cents="36000" data-had="2">
+          <button type="button" class="line" aria-expanded="false"><span>Pescado asado</span><small class="who">Todos</small><b>$360.00</b></button>
+          <div class="pick"><button type="button" aria-pressed="false"><i class="face shade0">T</i>Tú</button><button type="button" aria-pressed="false"><i class="face shade1">A</i>Ana</button><button type="button" aria-pressed="false"><i class="face shade2">L</i>Luis</button><button type="button" aria-pressed="false"><i class="face shade3">S</i>Sofía</button></div>
+        </li>
+        <li data-cents="9500" data-had="1">
+          <button type="button" class="line" aria-expanded="false"><span>Limonada</span><small class="who">Todos</small><b>$95.00</b></button>
+          <div class="pick"><button type="button" aria-pressed="false"><i class="face shade0">T</i>Tú</button><button type="button" aria-pressed="false"><i class="face shade1">A</i>Ana</button><button type="button" aria-pressed="false"><i class="face shade2">L</i>Luis</button><button type="button" aria-pressed="false"><i class="face shade3">S</i>Sofía</button></div>
+        </li>
+        <li data-cents="20000" data-had="">
+          <button type="button" class="line" aria-expanded="false"><span>Churros</span><small class="who">Todos</small><b>$200.00</b></button>
+          <div class="pick"><button type="button" aria-pressed="false"><i class="face shade0">T</i>Tú</button><button type="button" aria-pressed="false"><i class="face shade1">A</i>Ana</button><button type="button" aria-pressed="false"><i class="face shade2">L</i>Luis</button><button type="button" aria-pressed="false"><i class="face shade3">S</i>Sofía</button></div>
+        </li>
+        <li class="flat soft"><span>Impuestos y propina</span><b>$200.00</b></li>
+        <li class="flat total"><span>Total</span><b>$1,540.00</b></li>
+        </ul>
         <button id="add">Agregar gasto</button>
         <div id="added" role="status"><div><svg aria-hidden="true"></svg></div><b></b><span></span></div>
       </div></div>
@@ -59,8 +85,8 @@
   </section>
   <section class="pair">
     <div class="wide">
-      <article><h2>Divide a tu manera</h2><p>En partes iguales, por porcentaje o por monto.</p><img class="phone" loading="lazy" src="../landing/split-es.webp" width="760" height="1616" alt="Agregando una cena de $1,280 en Beel, dividida en partes iguales entre cuatro personas."></article>
-      <article><h2>Salda y a otra cosa</h2><p>Páguense como quieran y márcalo como pagado.</p><img class="phone" loading="lazy" src="../landing/settle-es.webp" width="760" height="1616" alt="Beel confirma que Ana te pagó $2,081.70."></article>
+      <article><h2>Divide a tu manera</h2><p>En partes iguales, por porcentaje o por monto.</p><img class="phone" loading="lazy" src="../landing/split-es.webp?v=2" width="760" height="1616" alt="Agregando una cena de $1,280 en Beel, dividida en partes iguales entre cuatro personas."></article>
+      <article><h2>Salda y a otra cosa</h2><p>Páguense como quieran y márcalo como pagado.</p><img class="phone" loading="lazy" src="../landing/settle-es.webp?v=2" width="760" height="1616" alt="Beel confirma que Ana te pagó $2,081.70."></article>
     </div>
   </section>
   <section class="page web">
@@ -82,7 +108,7 @@
         <li><span>Grupos y personas</span><b>$0</b></li>
         <li><span>Gastos y fotos</span><b>$0</b></li>
         <li><span>Sincronización y avisos</span><b>$0</b></li>
-        <li><span>Escaneo de tickets<small>Opcional. Se paga una sola vez.</small></span><b>$20</b></li>
+        <li><span>Escaneo de tickets<small>Lee cada artículo. Opcional, se paga una sola vez.</small></span><b>$20</b></li>
         <li><small>Precio en México. Cambia según el país.</small></li>
       </ul></div>
     </div>
@@ -94,7 +120,7 @@
       <details><summary>¿Mis amigos necesitan Beel?</summary><p class="soft">Solo si quieren ver el grupo y agregar gastos. Si no, agrégalos por nombre y lleva tú la cuenta de todos.</p></details>
       <details><summary>¿Y si alguien no tiene iPhone?</summary><p class="soft">Puede usar Beel en la web. Solo necesita una cuenta de Apple, que es gratis.</p></details>
       <details><summary>¿Beel mueve el dinero?</summary><p class="soft">No. Paguen en efectivo, por transferencia o con tacos. Beel solo lleva la cuenta.</p></details>
-      <details><summary>¿Qué hace el escaneo de tickets?</summary><p class="soft">Tómale una foto al ticket y Beel llena el total, el lugar y la fecha. Todo pasa en tu iPhone.</p></details>
+      <details><summary>¿Qué hace el escaneo de tickets?</summary><p class="soft">Tómale una foto al ticket y Beel lee el total, el lugar, la fecha y cada artículo, directo en tu iPhone. Después divide en partes iguales o toca quién pidió qué. Adjuntar fotos es gratis.</p></details>
       <details><summary>¿Cuándo sale?</summary><p class="soft">Muy pronto. Necesitas un iPhone con iOS 18 o posterior. Al principio no estará en la Unión Europea ni en China continental.</p></details>
       </div>
     </div>
@@ -112,7 +138,7 @@
     <footer><a href="../support/#es">Ayuda</a><a href="../privacy/#es">Privacidad</a><a href="mailto:support@yozki.net">support@yozki.net</a></footer>
   </div>
 </div>
-<script src="../landing/main.js"></script>
+<script src="../landing/main.js?v=2"></script>
 <script>
 document.querySelector("[data-lang]").addEventListener("click", (event) => {
   try { localStorage.setItem("beel.site", event.currentTarget.dataset.lang); } catch { /* Then it's asked again next time. */ }
