@@ -207,7 +207,7 @@ async function start() {
   store.myID = identity.userRecordName;
   buildMenu();
   showStart(mark, h("div.spinner"));
-  await cloud.refresh();
+  await cloud.load();
   if (cloud.problem && !store.groups.size) {
     return showStart(mark, h("p", {}, t(cloud.problem === "signedOut" ? "Sign in again to keep going" : "Can't reach iCloud")), h("button.main", { type: "button", onclick: () => location.reload() }, t("Sign in")));
   }

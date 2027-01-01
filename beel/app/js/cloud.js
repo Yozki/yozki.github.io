@@ -64,7 +64,12 @@ export class Cloud {
   #newZones = new Set();
   #line = Promise.resolve();
 
-  constructor(store, container) {
+  #patience; // pauses before each quiet retry, in milliseconds
+  #failures = 0;
+  #retry = null; // the next quiet retry, while one is coming
+
+  constructor(store, container, patience = [2_000, 5_000, 10_000]) {
+    this.#patience = patience;
     this.#store = store;
     this.#container = container;
     store.outbox = this;
@@ -83,10 +88,28 @@ export class Cloud {
 
   #note(error) {
     const code = error?.ckErrorCode ?? error?.serverErrorCode;
-    this.problem = ["AUTHENTICATION_REQUIRED", "AUTHENTICATION_FAILED"].includes(code) ? "signedOut"
+    const problem = ["AUTHENTICATION_REQUIRED", "AUTHENTICATION_FAILED"].includes(code) ? "signedOut"
       : code === "QUOTA_EXCEEDED" ? "storageFull"
       : !code || ["NETWORK_ERROR", "THROTTLED", "TRY_AGAIN_LATER", "SERVICE_UNAVAILABLE"].includes(code) ? "offline" : "refused";
     console.error("iCloud:", code, error?.reason ?? error);
+    if (problem !== "offline") this.problem = problem;
+    else if (!this.#retry) {
+      // Connections drop for a moment all the time, such as when a computer wakes up. Only a lasting failure is worth showing.
+      const pause = this.#patience[this.#failures];
+      if (pause === undefined) this.problem = problem;
+      else {
+        this.#failures += 1;
+        this.#retry = new Promise((done) => setTimeout(done, pause)).then(() => {
+          this.#retry = null;
+          return this.refresh();
+        });
+      }
+    }
+  }
+
+  #worked() {
+    this.problem = null;
+    this.#failures = 0;
   }
 
   // MARK: Fetching
@@ -94,16 +117,25 @@ export class Cloud {
   /** Sends what's waiting, then reads what's new. Resolves to whether it worked. */
   refresh() {
     return this.#inTurn(async () => {
-      this.problem = null;
+      let isDone = false;
       try {
         await this.#send();
         await this.#fetch(true);
         await this.#fetch(false);
         await this.#addDue();
+        this.#worked();
+        isDone = true;
       } catch (error) { this.#note(error); }
       this.#store.changed();
-      return this.problem === null;
+      return isDone;
     });
+  }
+
+  /** Like `refresh`, but waits out the quiet retries: when this is false, there's a problem to show. */
+  async load() {
+    let isDone = await this.refresh();
+    while (!isDone && !this.problem) isDone = await (this.#retry ?? this.refresh());
+    return isDone;
   }
 
   async #fetch(isMine) {
@@ -204,7 +236,7 @@ export class Cloud {
       const before = this.problem;
       try {
         await this.#send();
-        this.problem = null;
+        this.#worked();
       } catch (error) { this.#note(error); }
       if (before !== this.problem) this.#store.changed();
     });
@@ -268,7 +300,7 @@ export class Cloud {
   /** Joins the group behind an invite link, and reads it. */
   async accept(code) {
     await ask(this.#container.acceptShares([code]));
-    if (!(await this.refresh())) throw new Error("Joined, but couldn't read the group");
+    if (!(await this.load())) throw new Error("Joined, but couldn't read the group");
   }
 
   /** The code for a group's invite link, making the link if there isn't one yet. */
